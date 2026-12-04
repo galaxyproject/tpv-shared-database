@@ -215,6 +215,11 @@ tools:
     mem: 24
   toolshed.g2.bx.psu.edu/repos/bgruening/hifiasm/hifiasm/.*:
     cores: 10
+    # Without hg_size (see tpvdb_hifiasm_expert_memory_rule), size by input: ONT reads need about twice as much as HiFi
+    mem: |
+      options = job.get_param_values(app)
+      ont = options.get("mode", {}).get("mode_selector", None) == "ont"
+      min(max(int(input_size * (8 if ont else 4)), 28), 240)
     rules:
     - id: tpvdb_hifiasm_expert_memory_rule
       # The memory requirement of Hifiasm depends on the "Estimated haploid genome size" (hg_size).
@@ -367,6 +372,9 @@ tools:
   toolshed.g2.bx.psu.edu/repos/bgruening/salmon/salmon/.*:
     cores: 8
     mem: 70
+  toolshed.g2.bx.psu.edu/repos/bgruening/sambamba_markdup/sambamba_markdup/.*:
+    cores: 16
+    mem: min(max(int(input_size * 14), 28), 240)
   toolshed.g2.bx.psu.edu/repos/bgruening/sklearn_model_validation/sklearn_model_validation/.*:
     cores: 6
     mem: 2
@@ -486,6 +494,11 @@ tools:
   toolshed.g2.bx.psu.edu/repos/devteam/bwa/bwa_mem/.*:
     cores: 8
     mem: 30
+  toolshed.g2.bx.psu.edu/repos/devteam/clustalw/clustalw/.*:
+    rules:
+    - id: tpvdb_clustalw_fail_rule
+      if: input_size >= 0.1
+      fail: Too much data, please don't use clustalw for this.
   toolshed.g2.bx.psu.edu/repos/devteam/cuffcompare/cuffcompare/.*:
     mem: 10
   toolshed.g2.bx.psu.edu/repos/devteam/cuffdiff/cuffdiff/.*:
@@ -1321,6 +1334,9 @@ tools:
         size = options["reference_source"]["ref_file"].get_size()
         min(max(float(size/1024**3) * 28, (input_size - float(size/1024**3)) * 2, 7.6), 120)
 
+  toolshed.g2.bx.psu.edu/repos/iuc/bwa_mem2/bwa_mem2_idx/.*:
+    # per https://github.com/bwa-mem2/bwa-mem2/issues/41 indexing takes ~28x the reference
+    mem: min(max(input_size * 30, 14), 240)
   toolshed.g2.bx.psu.edu/repos/iuc/bwameth/bwameth/.*:
     cores: 8
     mem: 24
@@ -1371,6 +1387,9 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/comebin/comebin/.*:
     cores: 32
     mem: 24
+  toolshed.g2.bx.psu.edu/repos/iuc/compleasm/compleasm/.*:
+    cores: 16
+    mem: min(14 + 16 * input_size, 240)
   toolshed.g2.bx.psu.edu/repos/iuc/concoct/concoct/.*:
     cores: 10
     mem: 15
@@ -1434,6 +1453,18 @@ tools:
     - id: tpvdb_fasta_stats_large_rule
       if: input_size >= 0.01
       cores: 3
+  toolshed.g2.bx.psu.edu/repos/iuc/fastk_fastk/fastk_fastk/.*:
+    cores: 2
+    mem: 5.6
+    rules:
+    - id: tpvdb_fastk_medium_input_rule
+      if: 0.001 <= input_size < 5
+      cores: 16
+      mem: 58
+    - id: tpvdb_fastk_large_input_rule
+      if: input_size >= 5
+      cores: 32
+      mem: 120
   toolshed.g2.bx.psu.edu/repos/iuc/fastp/fastp/.*:
     cores: 4
     mem: min(max(int(input_size * 6), 8), 58)
@@ -1752,6 +1783,9 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/metabat2/metabat2/.*:
     cores: 10
     mem: 48
+  toolshed.g2.bx.psu.edu/repos/iuc/metamdbg_asm/metamdbg_asm/.*:
+    cores: 16
+    mem: min(max(input_size * 2, 7), 240)
   toolshed.g2.bx.psu.edu/repos/iuc/metaphlan/metaphlan/.*:
     cores: 16
     mem: 58
@@ -2438,6 +2472,11 @@ tools:
         helpers.job_args_match(job, app, {"mode": {"mode_selector": "screen"}})
       cores: 64
       mem: 480
+    - id: tpvdb_ncbi_fcs_gx_clean_mode_rule
+      if: |
+        helpers.job_args_match(job, app, {"mode": {"mode_selector": "clean"}})
+      cores: 4
+      mem: 14
   toolshed.g2.bx.psu.edu/repos/iuc/novoplasty/novoplasty/.*:
     mem: 40
     rules:
@@ -2572,14 +2611,39 @@ tools:
     cores: 4
     mem: 40
   toolshed.g2.bx.psu.edu/repos/iuc/rnaspades/rnaspades/.*:
-    cores: 10
-    mem: 250
+    cores: 16
+    mem: 58
+    rules:
+    - id: tpvdb_rnaspades_small_input_rule
+      if: input_size < 0.005
+      cores: 2
+      mem: 5.7
+    - id: tpvdb_rnaspades_medium_input_rule
+      if: 0.005 <= input_size < 2
+      cores: 8
+      mem: 28
   toolshed.g2.bx.psu.edu/repos/iuc/roary/roary/.*:
     cores: 24
     mem: 24
   toolshed.g2.bx.psu.edu/repos/iuc/salsa/salsa/.*:
     cores: 1
     mem: 12
+  toolshed.g2.bx.psu.edu/repos/iuc/samtools_merge/samtools_merge/.*:
+    cores: 2
+    mem: 7
+    rules:
+    - id: tpvdb_samtools_merge_small_input_rule
+      if: 0.1 <= input_size < 1
+      cores: 4
+      mem: 14
+    - id: tpvdb_samtools_merge_medium_input_rule
+      if: 1 <= input_size < 10
+      cores: 8
+      mem: 28
+    - id: tpvdb_samtools_merge_large_input_rule
+      if: input_size >= 10
+      cores: 16
+      mem: 58
   toolshed.g2.bx.psu.edu/repos/iuc/scanpy_cluster_reduce_dimension/scanpy_cluster_reduce_dimension/.*:
     cores: 4
     mem: 19.0
@@ -2705,11 +2769,29 @@ tools:
     cores: 10
     mem: 250
   toolshed.g2.bx.psu.edu/repos/iuc/spades_plasmidspades/spades_plasmidspades/.*:
-    cores: 10
-    mem: 250
+    cores: 16
+    mem: 58
+    rules:
+    - id: tpvdb_spades_plasmidspades_small_input_rule
+      if: input_size < 0.005
+      cores: 2
+      mem: 5.7
+    - id: tpvdb_spades_plasmidspades_medium_input_rule
+      if: 0.005 <= input_size < 2
+      cores: 8
+      mem: 28
   toolshed.g2.bx.psu.edu/repos/iuc/spades_rnaviralspades/spades_rnaviralspades/.*:
-    cores: 10
-    mem: 8
+    cores: 16
+    mem: 58
+    rules:
+    - id: tpvdb_spades_rnaviralspades_small_input_rule
+      if: input_size < 0.005
+      cores: 2
+      mem: 5.7
+    - id: tpvdb_spades_rnaviralspades_medium_input_rule
+      if: 0.005 <= input_size < 2
+      cores: 8
+      mem: 28
   toolshed.g2.bx.psu.edu/repos/iuc/spyboat/spyboat/.*:
     cores: 8
     mem: 4
@@ -2766,6 +2848,9 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/tbprofiler/tb_profiler_profile/.*:
     cores: 3
     mem: 11.5
+  toolshed.g2.bx.psu.edu/repos/iuc/teloscope/teloscope/.*:
+    cores: 16
+    mem: min(max(int(input_size * 12), 28), 240)
   toolshed.g2.bx.psu.edu/repos/iuc/tetoolkit_tetranscripts/tetoolkit_tetranscripts/.*:
     mem: 12
   toolshed.g2.bx.psu.edu/repos/iuc/transdecoder/transdecoder/.*:
@@ -2810,6 +2895,18 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/trycycler_subsample/trycycler_subsample/.*:
     # FIXME: needs mem
     cores: 9
+  toolshed.g2.bx.psu.edu/repos/iuc/ucsc_axtchain/ucsc_axtchain/.*:
+    cores: 1
+    mem: min(max(int(input_size * 32), 64), 240)
+  toolshed.g2.bx.psu.edu/repos/iuc/ucsc_chainnet/ucsc_chainnet/.*:
+    cores: 1
+    mem: min(max(int(input_size * 4), 14), 240)
+  toolshed.g2.bx.psu.edu/repos/iuc/ucsc_chainsort/ucsc_chainsort/.*:
+    cores: 1
+    mem: min(max(int(input_size * 4), 14), 240)
+  toolshed.g2.bx.psu.edu/repos/iuc/ucsc_netchainsubset/ucsc_netchainsubset/.*:
+    cores: 1
+    mem: min(max(int(input_size * 16), 28), 240)
   toolshed.g2.bx.psu.edu/repos/iuc/ucsc_wigtobigwig/ucsc_wigtobigwig/.*:
     mem: min(max(input_size * 20, 28), 58)
   toolshed.g2.bx.psu.edu/repos/iuc/umi_tools_dedup/umi_tools_dedup/.*:
@@ -3128,7 +3225,24 @@ tools:
     mem: 24
   .*rna_star_index_builder_data_manager.*:
     cores: 10
-    mem: 300
+    mem: |
+      # Size by the genome FASTA the index is built from, found through the all_fasta table or the input bundle
+      import os
+      mem = 64
+      path = None
+      try:
+          bundle = next((ida.dataset for ida in job.input_datasets if ida.name == "all_fasta_source" and ida.dataset), None)
+          if bundle is not None:
+              path = tool.inputs["all_fasta_source"].options.get_option_from_dataset(bundle)["path"]
+          else:
+              value = job.get_param_values(app)["all_fasta_source"]
+              path = app.tool_data_tables.get("all_fasta").get_entry("value", value, "path")
+          genome_size = os.path.getsize(path) / 1024**3
+          mem = min(max(int(genome_size * 14 + input_size * 4), 8), 300)
+          log.debug("STAR DM genome '%s': %.2f GB, mem: %s GB", path, genome_size, mem)
+      except Exception as e:
+          log.warning("Failed to get size of STAR DM genome '%s', defaulting to %s GB: %s", path, mem, e)
+      mem
   .*salmon_index_builder_data_manager.*:
     cores: 12
     mem: 92
