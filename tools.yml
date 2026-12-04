@@ -1,5 +1,7 @@
 global:
   default_inherits: default
+  context:
+    max_shared_mem: 240
 tools:
   default:
     gpus: 0
@@ -152,8 +154,14 @@ tools:
   toolshed.g2.bx.psu.edu/repos/bgruening/diffbind/diffbind/.*:
     mem: 30.7
   toolshed.g2.bx.psu.edu/repos/bgruening/flye/flye/.*:
-    cores: 20
-    mem: min(max(input_size * 1.2, 3.8), 256)
+    cores: 4
+    mem: 14
+    rules:
+    - id: tpvdb_flye_scalable_input_rule
+      if: input_size > 0.5
+      cores: 16
+      # usegalaxy.org: 95th percentile of peak memory is 9x input size, 99th is 37x
+      mem: min(max(int(input_size * 12), 28), max_shared_mem)
   toolshed.g2.bx.psu.edu/repos/bgruening/get_online_data/ctb_online_data_fetch/.*:
     mem: 7
   toolshed.g2.bx.psu.edu/repos/bgruening/get_pubchem/ctb_pubchem_download_as_smiles/.*:
@@ -161,7 +169,7 @@ tools:
     mem: 20
   toolshed.g2.bx.psu.edu/repos/bgruening/gfastats/gfastats/.*:
     cores: 4
-    mem: 15.3
+    mem: 3.06 + 1.809 * input_size
   toolshed.g2.bx.psu.edu/repos/bgruening/hicexplorer_chicaggregatestatistic/hicexplorer_chicaggregatestatistic/.*:
     cores: 20
     mem: 60
@@ -388,8 +396,12 @@ tools:
     cores: 16
     mem: 24
   toolshed.g2.bx.psu.edu/repos/bgruening/trim_galore/trim_galore/.*:
-    cores: 5
-    mem: 20
+    cores: 1
+    mem: min(max(int(input_size * 12), 8), 28)
+    rules:
+    - id: tpvdb_trim_galore_scalable_input_rule
+      if: input_size >= 0.02
+      cores: 4
   toolshed.g2.bx.psu.edu/repos/bgruening/xchem_pose_scoring/xchem_pose_scoring/.*:
     # noqa: T102
     gpus: 1
@@ -574,6 +586,9 @@ tools:
     env:
       TMP_DIR: $TMPDIR
       _JAVA_OPTIONS: -Xmx{int(mem)}G -Xms1G
+  toolshed.g2.bx.psu.edu/repos/devteam/picard/picard_MarkDuplicates/.*:
+    # usegalaxy.org: 99th percentile of peak memory is 9x input size
+    mem: min(max(int(input_size * 9), 14), max_shared_mem)
   toolshed.g2.bx.psu.edu/repos/devteam/picard/picard_SortSam/.*:
     mem: 10
   toolshed.g2.bx.psu.edu/repos/devteam/sam_merge/sam_merge2/.*:
@@ -1245,7 +1260,7 @@ tools:
     cores: 8
     mem: 30.7
   toolshed.g2.bx.psu.edu/repos/iuc/bandage/bandage_image/.*:
-    mem: 16
+    mem: 4 + 0.94 * input_size
   toolshed.g2.bx.psu.edu/repos/iuc/bandage/bandage_info/.*:
     mem: 16
   toolshed.g2.bx.psu.edu/repos/iuc/barrnap/barrnap/.*:
@@ -1394,7 +1409,8 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/datamash_transpose/datamash_transpose/.*:
     mem: 8
   toolshed.g2.bx.psu.edu/repos/iuc/deepvariant/deepvariant/.*:
-    mem: 10
+    cores: int(min(max(input_size * 4, 14), max_shared_mem) / 4)
+    mem: int(min(max(input_size * 4, 14), max_shared_mem))
     scheduling:
       prefer:
       - singularity
@@ -1726,8 +1742,13 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/medaka_variant/medaka_variant/.*:
     mem: 48
   toolshed.g2.bx.psu.edu/repos/iuc/megahit/megahit/.*:
-    cores: 10
-    mem: 80
+    cores: 4
+    mem: 14
+    rules:
+    - id: tpvdb_megahit_scalable_input_rule
+      if: input_size >= 0.01
+      cores: 16
+      mem: min(max(int(input_size * 18), 28), 58)
   toolshed.g2.bx.psu.edu/repos/iuc/megan_daa2rma/megan_daa2rma/.*:
     mem: 40
     env:
@@ -1772,7 +1793,7 @@ tools:
     mem: 32
   toolshed.g2.bx.psu.edu/repos/iuc/minimap2/minimap2/.*:
     cores: 8
-    mem: 32
+    mem: min(max(int(input_size * 8), 28), 120)
   toolshed.g2.bx.psu.edu/repos/iuc/mitobim/mitobim/.*:
     mem: 12
   toolshed.g2.bx.psu.edu/repos/iuc/mitos2/mitos2/.*:
@@ -2486,7 +2507,8 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/polypolish/polypolish/.*:
     mem: 12
   toolshed.g2.bx.psu.edu/repos/iuc/porechop/porechop/.*:
-    mem: 20
+    # usegalaxy.org: 99th percentile of peak memory is 15x input size, no different for .gz inputs
+    mem: min(max(int(input_size * 15), 14), 58)
   toolshed.g2.bx.psu.edu/repos/iuc/poretools_events/poretools_events/.*:
     mem: 1
   toolshed.g2.bx.psu.edu/repos/iuc/poretools_extract/poretools_extract/.*:
@@ -2535,7 +2557,8 @@ tools:
   # 4GB is enough for most of the runs as it seems
   toolshed.g2.bx.psu.edu/repos/iuc/purge_dups/purge_dups/.*:
     cores: 1
-    mem: 6
+    # usegalaxy.org: 95th percentile of peak memory is 4x input size, 99th is 7x
+    mem: min(max(int(input_size * 4), 14), max_shared_mem)
   toolshed.g2.bx.psu.edu/repos/iuc/qualimap_bamqc/qualimap_bamqc/.*:
     cores: 6
     mem: 24
@@ -2660,14 +2683,14 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/shovill/shovill/.*:
     # this should mirror spades
     cores: 20
-    mem: min(max(int(input_size * 32), 14), 240)
+    mem: min(max(int(input_size * 32), 14), max_shared_mem)
     env:
       SHOVILL_RAM: '{int(mem)}'
   toolshed.g2.bx.psu.edu/repos/iuc/slamdunk/slamdunk/.*:
     cores: 10
     mem: 30
   toolshed.g2.bx.psu.edu/repos/iuc/snippy/snippy/.*:
-    mem: 12
+    mem: int(min(max(input_size * 14, 14), max_shared_mem))
   toolshed.g2.bx.psu.edu/repos/iuc/snippy/snippy_core/.*:
     mem: 12
   toolshed.g2.bx.psu.edu/repos/iuc/snpeff/snpEff/.*:
@@ -2874,7 +2897,7 @@ tools:
     cores: 8
     mem: 32
   toolshed.g2.bx.psu.edu/repos/iuc/yahs/yahs/.*:
-    mem: 100
+    mem: 8 + 1.44 * input_size
   toolshed.g2.bx.psu.edu/repos/jjohnson/rsem/rsem_calculate_expression/.*:
     mem: 16
   toolshed.g2.bx.psu.edu/repos/lecorguille/camera_annotate/abims_CAMERA_annotateDiffreport/.*:
@@ -2892,6 +2915,13 @@ tools:
     mem: 28
   toolshed.g2.bx.psu.edu/repos/lparsons/htseq_count/htseq_count/.*:
     mem: 32
+    rules:
+    - id: tpvdb_htseq_count_small_input_rule
+      if: input_size < 0.2
+      mem: 2.7
+    - id: tpvdb_htseq_count_medium_input_rule
+      if: 0.2 <= input_size < 10
+      mem: 20
   toolshed.g2.bx.psu.edu/repos/mbernt/maxbin2/maxbin2/.*:
     cores: 10
     mem: 48
@@ -2939,7 +2969,7 @@ tools:
     mem: 8
   toolshed.g2.bx.psu.edu/repos/nml/spades/spades/.*:
     cores: 20
-    mem: min(max(int(input_size * 32), 14), 240)
+    mem: min(max(int(input_size * 32), 14), max_shared_mem)
   toolshed.g2.bx.psu.edu/repos/pavlo-lutsik/rnbeads/rnbeads/.*:
     mem: 20
   toolshed.g2.bx.psu.edu/repos/perssond/ashlar/ashlar/.*:
