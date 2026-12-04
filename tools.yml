@@ -478,14 +478,32 @@ tools:
   toolshed.g2.bx.psu.edu/repos/devteam/bamtools_filter/bamFilter/.*:
     mem: 7.6
   toolshed.g2.bx.psu.edu/repos/devteam/bowtie2/bowtie2/.*:
+    inherits: tpvdb_cached_index_aligner
+    context:
+      read_mem: 20
+      index_source: {reference_genome: {source: indexed}}
+      index_param: reference_genome|index
+      index_table: bowtie2_indexes
+      index_files: [.*.bt2, .*.bt2l]
     cores: 8
-    mem: 20
   toolshed.g2.bx.psu.edu/repos/devteam/bwa/bwa/.*:
+    inherits: tpvdb_cached_index_aligner
+    context:
+      read_mem: 20
+      index_source: {reference_source: {reference_source_selector: cached}}
+      index_param: reference_source|ref_file
+      index_table: bwa_mem_indexes
+      index_files: [.bwt, .sa, .pac]
     cores: 8
-    mem: 20
   toolshed.g2.bx.psu.edu/repos/devteam/bwa/bwa_mem/.*:
+    inherits: tpvdb_cached_index_aligner
+    context:
+      read_mem: 30
+      index_source: {reference_source: {reference_source_selector: cached}}
+      index_param: reference_source|ref_file
+      index_table: bwa_mem_indexes
+      index_files: [.bwt, .sa, .pac]
     cores: 8
-    mem: 30
   toolshed.g2.bx.psu.edu/repos/devteam/cuffcompare/cuffcompare/.*:
     mem: 10
   toolshed.g2.bx.psu.edu/repos/devteam/cuffdiff/cuffdiff/.*:
@@ -1293,33 +1311,50 @@ tools:
     cores: 16
     mem: 80
   toolshed.g2.bx.psu.edu/repos/iuc/bwa_mem2/bwa_mem2/.*:
+    inherits: tpvdb_cached_index_aligner
+    context:
+      read_mem: 244
+      index_source: {reference_source: {reference_source_selector: cached}}
+      index_param: reference_source|ref_file
+      index_table: bwa_mem2_indexes
+      index_files: ['.0123', .bwt.2bit.64, .pac]
     cores: 32
-    mem: 244
     rules:
     - id: tpvdb_bwa_mem2_small_input_rule
       if: input_size < 0.25
+      context:
+        read_mem: 7.6
       cores: 2
-      mem: 7.6
     - id: tpvdb_bwa_mem2_medium_input_rule
       if: 0.25 <= input_size < 16
+      context:
+        read_mem: 28
       cores: 8
-      mem: 28
     - id: tpvdb_bwa_mem2_large_input_rule
       if: 16 <= input_size < 32
+      context:
+        read_mem: 58
       cores: 16
-      mem: 58
     - id: tpvdb_bwa_mem2_xlarge_input_rule
       if: 32 <= input_size < 64
+      context:
+        read_mem: 120
       cores: 24
-      mem: 120
     - id: tpvdb_bwa_mem2_history_reference_rule
       if: |
         helpers.job_args_match(job, app, {"reference_source": {"reference_source_selector": "history"}})
       # per https://github.com/bwa-mem2/bwa-mem2/issues/41 it's 28 * reference
+      # A bwa_mem2_index dataset is a prebuilt index that is loaded into RAM. Its get_size() and input_size only count
+      # the composite's primary file, dataset.total_size includes the index files.
       mem: |
         options = job.get_param_values(app)
-        size = options["reference_source"]["ref_file"].get_size()
-        min(max(float(size/1024**3) * 28, (input_size - float(size/1024**3)) * 2, 7.6), 120)
+        ref_file = options["reference_source"]["ref_file"]
+        size = float(ref_file.get_size()) / 1024**3
+        if ref_file.ext == "bwa_mem2_index":
+            ref_mem = float(ref_file.dataset.total_size or 0) / 1024**3 * 1.5 + 2
+        else:
+            ref_mem = size * 28
+        min(max(ref_mem, (input_size - size) * 2, 7.6), 120)
 
   toolshed.g2.bx.psu.edu/repos/iuc/bwameth/bwameth/.*:
     cores: 8
@@ -1542,21 +1577,30 @@ tools:
     cores: 16
     mem: 12
   toolshed.g2.bx.psu.edu/repos/iuc/hisat2/hisat2/.*:
+    inherits: tpvdb_cached_index_aligner
+    context:
+      read_mem: 120
+      index_source: {reference_genome: {source: indexed}}
+      index_param: reference_genome|index
+      index_table: hisat2_indexes
+      index_files: [.*.ht2, .*.ht2l]
     cores: 32
-    mem: 120
     rules:
     - id: tpvdb_hisat2_small_input_rule
       if: input_size < 0.5
+      context:
+        read_mem: 5.6
       cores: 2
-      mem: 5.6
     - id: tpvdb_hisat2_medium_input_rule
       if: 0.5 <= input_size < 15
+      context:
+        read_mem: 28
       cores: 8
-      mem: 28
     - id: tpvdb_hisat2_large_input_rule
       if: 15 <= input_size < 30
+      context:
+        read_mem: 58
       cores: 16
-      mem: 58
   toolshed.g2.bx.psu.edu/repos/iuc/hmmer_hmmsearch/hmmer_hmmsearch/.*:
     mem: 10
   toolshed.g2.bx.psu.edu/repos/iuc/humann/humann/.*:
@@ -3161,6 +3205,42 @@ tools:
   tombo_resquiggle:
     cores: 10
     mem: 32
+  tpvdb_cached_index_aligner:
+    mem: |
+      # A built-in (cached) index is not an input dataset, so input_size misses it, but the aligner loads it into RAM:
+      # bwa_mem jobs with small reads against hg38 (bwa index 5.2 GB) were OOM-killed when sized by input_size alone.
+      # For a cached reference, request at least 1.5x the index on disk + 2 GB (samtools sort runs in the same job).
+      # A reference from the history is already counted in input_size.
+      #
+      # Tools that inherit this set in context:
+      #   read_mem: mem for the read input size. Rules set this, not mem, because a rule's mem replaces this expression.
+      #   index_source: the conditional value that selects a cached index, as passed to helpers.job_args_match
+      #   index_param: "|"-separated path to the index select param
+      #   index_table: the data table that select is built from
+      #   index_files: globs, relative to the table's path column, of the files the aligner loads
+      import glob
+      import math
+      import os
+
+      def cached_index_mem(job, app, tool, index_source, index_param, index_table, index_files):
+          try:
+              if not helpers.job_args_match(job, app, index_source):
+                  return 0
+              value = job.get_param_values(app)
+              for key in index_param.split("|"):
+                  value = value[key]
+              path = app.tool_data_tables.get(index_table).get_entry("value", value, "path")
+              files = [f for pattern in index_files for f in glob.glob(glob.escape(path) + pattern)] if path else []
+              if not files:
+                  log.warning("No '%s' index files found for '%s' at: %s", index_table, value, path)
+                  return 0
+              return math.ceil(sum(os.path.getsize(f) for f in files) / 1024**3 * 1.5 + 2)
+          except Exception:
+              log.exception("Failed to size cached index for tool: %s", tool.id)
+              return 0
+
+      max(read_mem, min(cached_index_mem(job, app, tool, index_source, index_param, index_table, index_files), 240))
+    abstract: true
   wig_to_bigWig:
     mem: min(max(input_size * 20, 28), 58)
 destinations:
