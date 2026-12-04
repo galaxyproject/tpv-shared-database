@@ -1,5 +1,7 @@
 global:
   default_inherits: default
+  context:
+    max_shared_mem: 240
 tools:
   default:
     gpus: 0
@@ -159,7 +161,7 @@ tools:
       if: input_size > 0.5
       cores: 16
       # usegalaxy.org: 95th percentile of peak memory is 9x input size, 99th is 37x
-      mem: min(max(int(input_size * 12), 28), 240)
+      mem: min(max(int(input_size * 12), 28), max_shared_mem)
   toolshed.g2.bx.psu.edu/repos/bgruening/get_online_data/ctb_online_data_fetch/.*:
     mem: 7
   toolshed.g2.bx.psu.edu/repos/bgruening/get_pubchem/ctb_pubchem_download_as_smiles/.*:
@@ -586,7 +588,7 @@ tools:
       _JAVA_OPTIONS: -Xmx{int(mem)}G -Xms1G
   toolshed.g2.bx.psu.edu/repos/devteam/picard/picard_MarkDuplicates/.*:
     # usegalaxy.org: 99th percentile of peak memory is 9x input size
-    mem: min(max(int(input_size * 9), 14), 240)
+    mem: min(max(int(input_size * 9), 14), max_shared_mem)
   toolshed.g2.bx.psu.edu/repos/devteam/picard/picard_SortSam/.*:
     mem: 10
   toolshed.g2.bx.psu.edu/repos/devteam/sam_merge/sam_merge2/.*:
@@ -1407,8 +1409,8 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/datamash_transpose/datamash_transpose/.*:
     mem: 8
   toolshed.g2.bx.psu.edu/repos/iuc/deepvariant/deepvariant/.*:
-    cores: int(min(max(input_size * 4, 14), 240) / 4)
-    mem: int(min(max(input_size * 4, 14), 240))
+    cores: int(min(max(input_size * 4, 14), max_shared_mem) / 4)
+    mem: int(min(max(input_size * 4, 14), max_shared_mem))
     scheduling:
       prefer:
       - singularity
@@ -2556,7 +2558,7 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/purge_dups/purge_dups/.*:
     cores: 1
     # usegalaxy.org: 95th percentile of peak memory is 4x input size, 99th is 7x
-    mem: min(max(int(input_size * 4), 14), 240)
+    mem: min(max(int(input_size * 4), 14), max_shared_mem)
   toolshed.g2.bx.psu.edu/repos/iuc/qualimap_bamqc/qualimap_bamqc/.*:
     cores: 6
     mem: 24
@@ -2681,14 +2683,14 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/shovill/shovill/.*:
     # this should mirror spades
     cores: 20
-    mem: min(max(int(input_size * 32), 14), 240)
+    mem: min(max(int(input_size * 32), 14), max_shared_mem)
     env:
       SHOVILL_RAM: '{int(mem)}'
   toolshed.g2.bx.psu.edu/repos/iuc/slamdunk/slamdunk/.*:
     cores: 10
     mem: 30
   toolshed.g2.bx.psu.edu/repos/iuc/snippy/snippy/.*:
-    mem: int(min(max(input_size * 14, 14), 240))
+    mem: int(min(max(input_size * 14, 14), max_shared_mem))
   toolshed.g2.bx.psu.edu/repos/iuc/snippy/snippy_core/.*:
     mem: 12
   toolshed.g2.bx.psu.edu/repos/iuc/snpeff/snpEff/.*:
@@ -2967,7 +2969,7 @@ tools:
     mem: 8
   toolshed.g2.bx.psu.edu/repos/nml/spades/spades/.*:
     cores: 20
-    mem: min(max(int(input_size * 32), 14), 240)
+    mem: min(max(int(input_size * 32), 14), max_shared_mem)
   toolshed.g2.bx.psu.edu/repos/pavlo-lutsik/rnbeads/rnbeads/.*:
     mem: 20
   toolshed.g2.bx.psu.edu/repos/perssond/ashlar/ashlar/.*:

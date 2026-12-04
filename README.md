@@ -27,6 +27,15 @@ The TPV-Shared-DB v2 has some minor breaking changes.
 Values are evaluated as Python f-strings, this means if you want to reference the number of `cores` you need to use quoted references like
 `OMP_NUM_THREADS: "{cores}"`
 
+Rules that scale memory with input size are capped at the context variable `max_shared_mem`, 240 GB by default.
+To match your largest nodes, set it in your own config, either globally or in the context of a tool, role or user:
+
+```yaml
+global:
+  context:
+    max_shared_mem: 120
+```
+
 ### List of recommended tags
 
 | tag                | description |
