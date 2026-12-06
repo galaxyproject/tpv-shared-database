@@ -2416,6 +2416,11 @@ tools:
     mem: 6
   toolshed.g2.bx.psu.edu/repos/iuc/multiqc/multiqc/.*:
     mem: 11.4
+    rules:
+    - id: tpvdb_multiqc_small_input_rule
+      # usegalaxy.org, 38k jobs: memory.peak (page cache included) p95 0.5 GB, max 3.3 GB; p95 input 0.014 GB
+      if: input_size < 0.1
+      mem: 4
   toolshed.g2.bx.psu.edu/repos/iuc/mummer_mummer/mummer_mummer/.*:
     cores: 2
     mem: 10
