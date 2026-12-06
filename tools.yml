@@ -160,8 +160,9 @@ tools:
     - id: tpvdb_flye_scalable_input_rule
       if: input_size > 0.5
       cores: 16
-      # usegalaxy.org: 95th percentile of peak memory is 9x input size, 99th is 37x
-      mem: min(max(int(input_size * 12), 28), max_shared_mem)
+      # measured without page cache: about 8 GB + 1.7 GB per uncompressed GB of reads
+      mem: |
+        min(max(int(12 + 2.5 * helpers.get_input_size(job)), 14), max_shared_mem)
   toolshed.g2.bx.psu.edu/repos/bgruening/get_online_data/ctb_online_data_fetch/.*:
     mem: 7
   toolshed.g2.bx.psu.edu/repos/bgruening/get_pubchem/ctb_pubchem_download_as_smiles/.*:
@@ -169,7 +170,7 @@ tools:
     mem: 20
   toolshed.g2.bx.psu.edu/repos/bgruening/gfastats/gfastats/.*:
     cores: 4
-    mem: 3.06 + 1.809 * input_size
+    mem: 3.06 + 1.809 * helpers.get_input_size(job)
   toolshed.g2.bx.psu.edu/repos/bgruening/hicexplorer_chicaggregatestatistic/hicexplorer_chicaggregatestatistic/.*:
     cores: 20
     mem: 60
@@ -397,7 +398,8 @@ tools:
     mem: 24
   toolshed.g2.bx.psu.edu/repos/bgruening/trim_galore/trim_galore/.*:
     cores: 1
-    mem: min(max(int(input_size * 12), 8), 28)
+    # measured without page cache: under 0.3 GB, also for 7 GB of uncompressed reads
+    mem: 4
     rules:
     - id: tpvdb_trim_galore_scalable_input_rule
       if: input_size >= 0.02
@@ -1743,12 +1745,13 @@ tools:
     mem: 48
   toolshed.g2.bx.psu.edu/repos/iuc/megahit/megahit/.*:
     cores: 4
-    mem: 14
+    mem: 8
     rules:
     - id: tpvdb_megahit_scalable_input_rule
       if: input_size >= 0.01
       cores: 16
-      mem: min(max(int(input_size * 18), 28), 58)
+      # measured without page cache: about 0.4 GB per uncompressed GB of reads, metagenomes included
+      mem: min(max(int(4 + helpers.get_input_size(job)), 8), 58)
   toolshed.g2.bx.psu.edu/repos/iuc/megan_daa2rma/megan_daa2rma/.*:
     mem: 40
     env:
@@ -1793,7 +1796,23 @@ tools:
     mem: 32
   toolshed.g2.bx.psu.edu/repos/iuc/minimap2/minimap2/.*:
     cores: 8
-    mem: min(max(int(input_size * 8), 28), 120)
+    # measured without page cache: the index minimap2 builds from the reference dominates (hg38 with 1 Gbase of ONT
+    # reads needed 20 GB), the reads add under 1.5 GB per GB of estimated uncompressed input
+    mem: |
+      import os
+
+      ref_size = helpers.get_input_size(job, "reference_source|ref_file")
+      reads = helpers.get_input_size(job) - ref_size
+      if helpers.job_args_match(job, app, {"reference_source": {"reference_source_selector": "cached"}}):
+          # A built-in reference is an all_fasta FASTA, not a job input, that minimap2 indexes like a history one
+          try:
+              value = job.get_param_values(app)["reference_source"]["ref_file"]
+              path = app.tool_data_tables.get("all_fasta").get_entry("value", value, "path")
+              ref_size = os.path.getsize(path) / 1024**3
+          except Exception:
+              log.exception("Failed to size cached reference for tool: %s, assuming a human genome", tool.id)
+              ref_size = 3.1
+      min(max(int(4 + 1.5 * reads + 6 * ref_size), 8), max_shared_mem)
   toolshed.g2.bx.psu.edu/repos/iuc/mitobim/mitobim/.*:
     mem: 12
   toolshed.g2.bx.psu.edu/repos/iuc/mitos2/mitos2/.*:
@@ -2507,8 +2526,8 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/polypolish/polypolish/.*:
     mem: 12
   toolshed.g2.bx.psu.edu/repos/iuc/porechop/porechop/.*:
-    # usegalaxy.org: 99th percentile of peak memory is 15x input size, no different for .gz inputs
-    mem: min(max(int(input_size * 15), 14), 58)
+    # measured without page cache: up to about 2 GB per uncompressed GB of reads
+    mem: min(max(int(2 + 2 * helpers.get_input_size(job)), 4), 58)
   toolshed.g2.bx.psu.edu/repos/iuc/poretools_events/poretools_events/.*:
     mem: 1
   toolshed.g2.bx.psu.edu/repos/iuc/poretools_extract/poretools_extract/.*:
@@ -2690,7 +2709,8 @@ tools:
     cores: 10
     mem: 30
   toolshed.g2.bx.psu.edu/repos/iuc/snippy/snippy/.*:
-    mem: int(min(max(input_size * 14, 14), max_shared_mem))
+    # snippy gives samtools sort all of GALAXY_MEMORY_MB and fits in what it gets
+    mem: 16
   toolshed.g2.bx.psu.edu/repos/iuc/snippy/snippy_core/.*:
     mem: 12
   toolshed.g2.bx.psu.edu/repos/iuc/snpeff/snpEff/.*:
