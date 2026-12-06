@@ -374,7 +374,8 @@ tools:
     mem: 70
   toolshed.g2.bx.psu.edu/repos/bgruening/sambamba_markdup/sambamba_markdup/.*:
     cores: 16
-    mem: min(max(int(input_size * 14), 28), 240)
+    # Fixed-size hash table and overflow list that spill to disk: 1.1 GB peak on a 2.9 GB BAM
+    mem: 8
   toolshed.g2.bx.psu.edu/repos/bgruening/sklearn_model_validation/sklearn_model_validation/.*:
     cores: 6
     mem: 2
@@ -1460,11 +1461,12 @@ tools:
     - id: tpvdb_fastk_medium_input_rule
       if: 0.001 <= input_size < 5
       cores: 16
-      mem: 58
+      # FastK's sort memory defaults to 12 GB (-M): 9.9 GB peak on 2.7 GB of ONT reads
+      mem: 16
     - id: tpvdb_fastk_large_input_rule
       if: input_size >= 5
       cores: 32
-      mem: 120
+      mem: 16
   toolshed.g2.bx.psu.edu/repos/iuc/fastp/fastp/.*:
     cores: 4
     mem: min(max(int(input_size * 6), 8), 58)
@@ -2630,20 +2632,18 @@ tools:
     mem: 12
   toolshed.g2.bx.psu.edu/repos/iuc/samtools_merge/samtools_merge/.*:
     cores: 2
-    mem: 7
+    # Merging streams: 0.24 GB peak on 5.2 GB of BAMs
+    mem: 4
     rules:
     - id: tpvdb_samtools_merge_small_input_rule
       if: 0.1 <= input_size < 1
       cores: 4
-      mem: 14
     - id: tpvdb_samtools_merge_medium_input_rule
       if: 1 <= input_size < 10
       cores: 8
-      mem: 28
     - id: tpvdb_samtools_merge_large_input_rule
       if: input_size >= 10
       cores: 16
-      mem: 58
   toolshed.g2.bx.psu.edu/repos/iuc/scanpy_cluster_reduce_dimension/scanpy_cluster_reduce_dimension/.*:
     cores: 4
     mem: 19.0
@@ -2850,7 +2850,8 @@ tools:
     mem: 11.5
   toolshed.g2.bx.psu.edu/repos/iuc/teloscope/teloscope/.*:
     cores: 16
-    mem: min(max(int(input_size * 12), 28), 240)
+    # About the size of the assembly: 3.1 GB peak on hg38
+    mem: min(max(int(input_size * 1.5 + 2), 4), 240)
   toolshed.g2.bx.psu.edu/repos/iuc/tetoolkit_tetranscripts/tetoolkit_tetranscripts/.*:
     mem: 12
   toolshed.g2.bx.psu.edu/repos/iuc/transdecoder/transdecoder/.*:
