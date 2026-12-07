@@ -2624,6 +2624,11 @@ tools:
   toolshed.g2.bx.psu.edu/repos/iuc/salsa/salsa/.*:
     cores: 1
     mem: 12
+  toolshed.g2.bx.psu.edu/repos/iuc/samtools_markdup/samtools_markdup/.*:
+    # markdup keeps a hash entry for every pair until it reaches the mate, so Hi-C pairs with distant
+    # mates need more than the 3.8 GB default: 4.2 GB for a 30 GB yeast Hi-C BAM. usegalaxy.org had
+    # 70 of 1,570 jobs OOM-killed at 3.8 GB in a year.
+    mem: 8
   toolshed.g2.bx.psu.edu/repos/iuc/scanpy_cluster_reduce_dimension/scanpy_cluster_reduce_dimension/.*:
     cores: 4
     mem: 19.0
