@@ -152,8 +152,18 @@ tools:
   toolshed.g2.bx.psu.edu/repos/bgruening/diffbind/diffbind/.*:
     mem: 30.7
   toolshed.g2.bx.psu.edu/repos/bgruening/flye/flye/.*:
-    cores: 20
+    cores: 8
     mem: min(max(input_size * 1.2, 3.8), 256)
+    rules:
+      - id: flye_small_input_rule
+        if: input_size < 0.5
+        cores: 4
+      - id: flye_medium_input_rule
+        if: 2 <= input_size < 28
+        cores: 16
+      - id: flye_large_input_rule
+        if: input_size >= 28
+        cores: 32
   toolshed.g2.bx.psu.edu/repos/bgruening/get_online_data/ctb_online_data_fetch/.*:
     mem: 7
   toolshed.g2.bx.psu.edu/repos/bgruening/get_pubchem/ctb_pubchem_download_as_smiles/.*:
