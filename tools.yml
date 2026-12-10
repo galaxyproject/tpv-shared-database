@@ -152,10 +152,9 @@ tools:
   toolshed.g2.bx.psu.edu/repos/bgruening/diffbind/diffbind/.*:
     mem: 30.7
   toolshed.g2.bx.psu.edu/repos/bgruening/dna_foundation_models/dna_foundation_models/.*:
+    gpus: 1
     cores: 8
     mem: 16
-    gpus: 1
-
   toolshed.g2.bx.psu.edu/repos/bgruening/flye/flye/.*:
     cores: 20
     mem: min(max(input_size * 1.2, 3.8), 256)
